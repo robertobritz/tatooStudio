@@ -3,22 +3,19 @@
 namespace App\Services;
 
 use App\Models\FixedExpense;
-use App\Models\ProfitMargin;
-use App\Models\Service;
+use App\Models\PriceScenario;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
 class BreakEvenCalculatorService
 {
     /**
-     * Calcula o ponto de equilíbrio: quantas unidades do serviço precisam ser
-     * vendidas no mês para cobrir todas as despesas fixas ativas.
+     * Calcula o ponto de equilíbrio a partir de um PriceScenario já calculado.
      *
      * Fórmula:
-     *   margem_contribuicao = sale_price - custo_variavel_por_unidade
+     *   custo_variavel_unit = custo_direto + taxas_variaveis_absolutas
+     *   margem_contribuicao = sale_price - custo_variavel_unit
      *   break_even_qty      = total_fixo / margem_contribuicao
-     *
-     * Custo variável por unidade = custo_direto + taxas_variaveis_absolutas
      *
      * @return array{
      *     sale_price: string,
@@ -31,23 +28,19 @@ class BreakEvenCalculatorService
      *     is_viable: bool
      * }
      */
-    public function calculate(
-        Service $service,
-        ProfitMargin $margin,
-        string $salePrice,
-        string $directCost,
-        string $variableTaxesValue
-    ): array {
+    public function calculate(PriceScenario $scenario): array
+    {
         $round = RoundingMode::HALF_UP;
 
-        $salePriceDec = BigDecimal::of($salePrice);
-        $directCostDec = BigDecimal::of($directCost);
-        $variableTaxesDec = BigDecimal::of($variableTaxesValue);
+        $salePrice = BigDecimal::of((string) $scenario->sale_price);
+        $directCost = BigDecimal::of((string) $scenario->direct_material_cost)
+            ->plus(BigDecimal::of((string) $scenario->direct_labor_cost));
+        $variableTaxesValue = BigDecimal::of((string) $scenario->variable_taxes_value);
 
         $totalFixed = BigDecimal::of((string) FixedExpense::where('is_active', true)->sum('monthly_value'));
 
-        $variableCostPerUnit = $directCostDec->plus($variableTaxesDec);
-        $contributionMargin = $salePriceDec->minus($variableCostPerUnit);
+        $variableCostPerUnit = $directCost->plus($variableTaxesValue);
+        $contributionMargin = $salePrice->minus($variableCostPerUnit);
 
         $isViable = $contributionMargin->isGreaterThan(BigDecimal::zero());
 
@@ -57,9 +50,9 @@ class BreakEvenCalculatorService
         }
 
         return [
-            'sale_price' => (string) $salePriceDec->toScale(2, $round),
-            'direct_cost' => (string) $directCostDec->toScale(2, $round),
-            'variable_taxes_value' => (string) $variableTaxesDec->toScale(2, $round),
+            'sale_price' => (string) $salePrice->toScale(2, $round),
+            'direct_cost' => (string) $directCost->toScale(2, $round),
+            'variable_taxes_value' => (string) $variableTaxesValue->toScale(2, $round),
             'variable_cost_per_unit' => (string) $variableCostPerUnit->toScale(2, $round),
             'contribution_margin' => (string) $contributionMargin->toScale(2, $round),
             'total_fixed' => (string) $totalFixed->toScale(2, $round),

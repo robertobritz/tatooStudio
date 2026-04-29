@@ -74,7 +74,7 @@ class BreakEvenPage extends Page implements HasForms
         $calculator = app(BreakEvenCalculatorService::class);
 
         try {
-            $breakEven = $calculator->calculate($scenario->service, $scenario->profitMargin);
+            $breakEven = $calculator->calculate($scenario);
             $this->result = [
                 'service_name' => $scenario->service?->name,
                 'margin_name' => $scenario->profitMargin?->name,
@@ -82,8 +82,8 @@ class BreakEvenPage extends Page implements HasForms
                 'variable_cost_per_unit' => number_format((float) $breakEven['variable_cost_per_unit'], 2, ',', '.'),
                 'contribution_margin' => number_format((float) $breakEven['contribution_margin'], 2, ',', '.'),
                 'total_fixed' => number_format((float) $breakEven['total_fixed'], 2, ',', '.'),
-                'break_even_units' => number_format((float) $breakEven['break_even_units'], 2, ',', '.'),
-                'is_viable' => (float) $breakEven['break_even_units'] > 0 && (float) $breakEven['break_even_units'] < 10000,
+                'break_even_units' => number_format((float) $breakEven['break_even_qty'], 2, ',', '.'),
+                'is_viable' => $breakEven['is_viable'],
             ];
             $this->errorMessage = null;
         } catch (\Exception $e) {

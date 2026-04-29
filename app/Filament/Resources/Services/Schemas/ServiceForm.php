@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Services\Schemas;
 
 use App\Models\Material;
+use App\Models\MeasureUnit;
 use App\Models\Professional;
+use Filament\Forms\Components\Component;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -47,21 +49,27 @@ class ServiceForm
                                         ->relationship('marginScenario1', 'name')
                                         ->required()
                                         ->searchable()
-                                        ->preload(),
+                                        ->preload()
+                                        ->createOptionForm(self::profitMarginForm())
+                                        ->createOptionModalHeading('Novo Cenário de Margem'),
 
                                     Select::make('margin_scenario_2_id')
                                         ->label('Cenário 2 (opcional)')
                                         ->relationship('marginScenario2', 'name')
                                         ->nullable()
                                         ->searchable()
-                                        ->preload(),
+                                        ->preload()
+                                        ->createOptionForm(self::profitMarginForm())
+                                        ->createOptionModalHeading('Novo Cenário de Margem'),
 
                                     Select::make('margin_scenario_3_id')
                                         ->label('Cenário 3 (opcional)')
                                         ->relationship('marginScenario3', 'name')
                                         ->nullable()
                                         ->searchable()
-                                        ->preload(),
+                                        ->preload()
+                                        ->createOptionForm(self::profitMarginForm())
+                                        ->createOptionModalHeading('Novo Cenário de Margem'),
                                 ]),
 
                             Toggle::make('is_active')
@@ -80,7 +88,7 @@ class ServiceForm
                                     Select::make('material_id')
                                         ->label('Material')
                                         ->options(
-                                            Material::where('is_active', true)
+                                            fn () => Material::where('is_active', true)
                                                 ->with('measureUnit')
                                                 ->get()
                                                 ->mapWithKeys(fn ($m) => [
@@ -89,7 +97,12 @@ class ServiceForm
                                         )
                                         ->required()
                                         ->searchable()
-                                        ->columnSpan(2),
+                                        ->columnSpan(2)
+                                        ->createOptionModalHeading('Novo Material')
+                                        ->createOptionForm(self::materialForm())
+                                        ->createOptionUsing(function (array $data): int {
+                                            return Material::create($data)->id;
+                                        }),
 
                                     TextInput::make('quantity')
                                         ->label('Quantidade')
@@ -115,7 +128,7 @@ class ServiceForm
                                     Select::make('professional_id')
                                         ->label('Profissional')
                                         ->options(
-                                            Professional::where('is_active', true)
+                                            fn () => Professional::where('is_active', true)
                                                 ->get()
                                                 ->mapWithKeys(fn ($p) => [
                                                     $p->id => "{$p->name} — R\$ {$p->hourly_cost}/h",
@@ -123,7 +136,12 @@ class ServiceForm
                                         )
                                         ->required()
                                         ->searchable()
-                                        ->columnSpan(2),
+                                        ->columnSpan(2)
+                                        ->createOptionModalHeading('Novo Profissional')
+                                        ->createOptionForm(self::professionalForm())
+                                        ->createOptionUsing(function (array $data): int {
+                                            return Professional::create($data)->id;
+                                        }),
 
                                     TextInput::make('hours')
                                         ->label('Horas')
@@ -157,5 +175,111 @@ class ServiceForm
                 ])
                     ->contained(false),
             ]);
+    }
+
+    /** @return array<Component> */
+    private static function profitMarginForm(): array
+    {
+        return [
+            TextInput::make('name')
+                ->label('Nome do Cenário')
+                ->required()
+                ->maxLength(100),
+
+            TextInput::make('percentage')
+                ->label('Percentual de Margem (%)')
+                ->required()
+                ->numeric()
+                ->minValue(0)
+                ->maxValue(99.99)
+                ->step(0.01)
+                ->suffix('%'),
+
+            Toggle::make('is_default')
+                ->label('Cenário Padrão')
+                ->default(false),
+        ];
+    }
+
+    /** @return array<Component> */
+    private static function materialForm(): array
+    {
+        return [
+            TextInput::make('name')
+                ->label('Nome do Material')
+                ->required()
+                ->maxLength(150)
+                ->columnSpanFull(),
+
+            Select::make('measure_unit_id')
+                ->label('Unidade de Medida')
+                ->options(MeasureUnit::pluck('name', 'id'))
+                ->required()
+                ->searchable()
+                ->createOptionModalHeading('Nova Unidade de Medida')
+                ->createOptionForm([
+                    TextInput::make('name')
+                        ->label('Nome')
+                        ->required()
+                        ->maxLength(50),
+                    TextInput::make('abbreviation')
+                        ->label('Abreviação')
+                        ->required()
+                        ->maxLength(10),
+                ])
+                ->createOptionUsing(function (array $data): int {
+                    return MeasureUnit::create($data)->id;
+                }),
+
+            TextInput::make('reference_quantity')
+                ->label('Quantidade de Referência')
+                ->required()
+                ->numeric()
+                ->minValue(0.0001)
+                ->step(0.0001),
+
+            TextInput::make('reference_price')
+                ->label('Preço de Referência (R$)')
+                ->required()
+                ->numeric()
+                ->minValue(0.01)
+                ->prefix('R$'),
+
+            Toggle::make('is_active')
+                ->label('Ativo')
+                ->default(true),
+        ];
+    }
+
+    /** @return array<Component> */
+    private static function professionalForm(): array
+    {
+        return [
+            TextInput::make('name')
+                ->label('Nome do Profissional')
+                ->required()
+                ->maxLength(150)
+                ->columnSpanFull(),
+
+            TextInput::make('monthly_cost')
+                ->label('Custo Mensal Total (R$)')
+                ->required()
+                ->numeric()
+                ->minValue(0.01)
+                ->prefix('R$')
+                ->helperText('Pró-labore + encargos e benefícios'),
+
+            TextInput::make('monthly_billable_hours')
+                ->label('Horas Faturáveis no Mês')
+                ->required()
+                ->numeric()
+                ->minValue(0.01)
+                ->maxValue(744)
+                ->suffix('h'),
+
+            Toggle::make('is_active')
+                ->label('Ativo')
+                ->default(true),
+        ];
     }
 }
